@@ -1,0 +1,10 @@
+@"
+venv/
+__pycache__/
+*.pyc
+.env
+database/*.db
+*.db
+saved_models/
+reports/*
+"@ | Out-File -FilePath .gitignore -Encoding utf8

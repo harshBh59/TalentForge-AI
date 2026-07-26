@@ -1,0 +1,81 @@
+import random
+
+import streamlit as st
+
+import database as db
+from auth import require_login, current_user, render_auth_sidebar
+from nlp.interview_qa import get_questions_for_role, evaluate_answer
+from config import INTERVIEW_QUESTIONS
+
+st.set_page_config(page_title="Interview - TalentForge AI", page_icon="🎤", layout="wide")
+render_auth_sidebar()
+require_login()
+
+user = current_user()
+st.title("🎤 Mock Interview Practice")
+st.caption("Answers are scored locally on relevance and tone — not sent to any external API.")
+
+role = st.selectbox(
+    "Interview track",
+    list(INTERVIEW_QUESTIONS.keys()),
+    index=list(INTERVIEW_QUESTIONS.keys()).index(user.get("target_role", "general"))
+    if user.get("target_role") in INTERVIEW_QUESTIONS else 0,
+)
+
+if "current_question" not in st.session_state or st.session_state.get("interview_role") != role:
+    st.session_state["current_question"] = random.choice(get_questions_for_role(role))
+    st.session_state["interview_role"] = role
+
+st.markdown("### Question")
+st.info(st.session_state["current_question"])
+
+answer = st.text_area("Your answer", height=180, key="interview_answer")
+
+col1, col2 = st.columns(2)
+with col1:
+    submit = st.button("Submit answer", type="primary")
+with col2:
+    next_q = st.button("Skip to a new question")
+
+if next_q:
+    st.session_state["current_question"] = random.choice(get_questions_for_role(role))
+    st.rerun()
+
+if submit:
+    if not answer.strip():
+        st.warning("Write an answer before submitting.")
+    else:
+        with st.spinner("Evaluating your answer..."):
+            result = evaluate_answer(st.session_state["current_question"], answer)
+
+        db.save_interview_result(
+            user["id"], role, st.session_state["current_question"], answer,
+            result["sentiment_label"], result["sentiment_score"],
+            result["relevance_score"], result["overall_score"],
+        )
+
+        st.success("Answer evaluated.")
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Overall score", f"{result['overall_score']}/100")
+        c2.metric("Relevance", f"{result['relevance_score']}/100")
+        c3.metric("Tone", result["sentiment_label"])
+
+        if result["overall_score"] < 50:
+            st.warning("Try to answer more directly and give a specific example.")
+        elif result["overall_score"] < 75:
+            st.info("Solid answer — add more concrete detail or a measurable result.")
+        else:
+            st.success("Strong, relevant answer!")
+
+st.markdown("---")
+st.markdown("### Session history")
+
+history = db.get_interview_history(user["id"])
+if history:
+    for h in history[:10]:
+        st.write(
+            f"**Q:** {h['question']}  \n"
+            f"Score: {h['overall_score']}/100 · Tone: {h['sentiment_label']} · {h['created_at'][:19]}"
+        )
+else:
+    st.caption("No interview sessions yet.")

@@ -1,0 +1,37 @@
+# Core app
+streamlit>=1.35
+pandas
+plotly
+
+# Auth
+bcrypt
+
+# NLP
+spacy>=3.7
+transformers>=4.40
+torch
+
+# Semantic matching
+sentence-transformers
+
+# Resume file parsing
+PyPDF2
+python-docx
+
+# Vision (emotion detection)
+opencv-python
+fer
+Pillow
+
+# Speech
+librosa
+soundfile
+
+# ---------------------------------------------------------------
+# After installing requirements, download the spaCy language model:
+#   python -m spacy download en_core_web_sm
+#
+# First run will also download HuggingFace/sentence-transformers/FER/
+# Whisper model weights locally (cached under ~/.cache) — this needs
+# an internet connection once, after which everything runs offline.
+# ---------------------------------------------------------------
