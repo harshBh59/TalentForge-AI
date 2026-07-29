@@ -5,14 +5,18 @@ from auth import require_login, current_user, render_auth_sidebar
 from utils.resume_doc_builder import build_resume_docx, build_resume_plain_text
 from nlp.resume_parser import parse_resume
 from ml.resume_scorer import score_resume
+from theme import inject_theme, page_header, section_title
 
 st.set_page_config(page_title="Resume Builder - TalentForge AI", page_icon="🛠️", layout="wide")
+inject_theme()
 render_auth_sidebar()
 require_login()
 
 user = current_user()
-st.title("🛠️ Resume Builder")
-st.caption("Fill in the sections below to generate a formatted resume — no file upload needed.")
+page_header(
+    "🛠️", "Resume Builder",
+    "Fill in the sections below to generate a formatted resume — no file upload needed.",
+)
 
 
 def _init_state():
@@ -29,7 +33,7 @@ def _init_state():
 _init_state()
 
 # ---------------- Basic info ----------------
-st.markdown("### Basic information")
+section_title("Basic information")
 c1, c2 = st.columns(2)
 with c1:
     full_name = st.text_input("Full name", value=user.get("full_name") or "")
@@ -39,19 +43,19 @@ with c2:
     location = st.text_input("Location (city, state/country)")
     linkedin = st.text_input("LinkedIn / portfolio URL")
 
-st.markdown("### Summary")
+section_title("Summary")
 summary = st.text_area(
     "A 2-3 sentence professional summary",
     value=user.get("bio") or "",
     height=100,
 )
 
-st.markdown("### Skills")
+section_title("Skills")
 skills_text = st.text_input("Comma-separated list of skills", placeholder="Python, SQL, Communication, ...")
 skills = [s.strip() for s in skills_text.split(",") if s.strip()]
 
 # ---------------- Experience ----------------
-st.markdown("### Experience")
+section_title("Experience")
 
 for i, entry in enumerate(st.session_state["builder_experience"]):
     with st.expander(f"Experience #{i + 1}: {entry['title'] or 'New entry'}", expanded=True):
@@ -74,14 +78,14 @@ for i, entry in enumerate(st.session_state["builder_experience"]):
                 st.session_state["builder_experience"].pop(i)
                 st.rerun()
 
-if st.button("+ Add another experience entry"):
+if st.button("➕ Add another experience entry", use_container_width=True):
     st.session_state["builder_experience"].append(
         {"title": "", "company": "", "location": "", "start": "", "end": "", "bullets": ""}
     )
     st.rerun()
 
 # ---------------- Education ----------------
-st.markdown("### Education")
+section_title("Education")
 
 for i, entry in enumerate(st.session_state["builder_education"]):
     with st.expander(f"Education #{i + 1}: {entry['degree'] or 'New entry'}", expanded=True):
@@ -104,21 +108,21 @@ for i, entry in enumerate(st.session_state["builder_education"]):
                 st.session_state["builder_education"].pop(i)
                 st.rerun()
 
-if st.button("+ Add another education entry"):
+if st.button("➕ Add another education entry", use_container_width=True):
     st.session_state["builder_education"].append(
         {"degree": "", "institution": "", "location": "", "start": "", "end": "", "details": ""}
     )
     st.rerun()
 
 # ---------------- Certifications ----------------
-st.markdown("### Certifications (optional)")
+section_title("Certifications (optional)")
 certs_text = st.text_area("One per line", height=80)
 certifications = [c.strip() for c in certs_text.splitlines() if c.strip()]
 
 # ---------------- Generate ----------------
 st.markdown("---")
 
-if st.button("Generate resume", type="primary"):
+if st.button("✨ Generate resume", type="primary", use_container_width=True):
     if not full_name.strip():
         st.warning("Add your full name before generating.")
     else:
@@ -147,7 +151,7 @@ if st.button("Generate resume", type="primary"):
 
 if "builder_last_docx" in st.session_state:
     st.download_button(
-        "Download as .docx",
+        "⬇️ Download as .docx",
         data=st.session_state["builder_last_docx"],
         file_name=f"{(full_name or 'resume').replace(' ', '_')}_resume.docx",
         mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -156,10 +160,10 @@ if "builder_last_docx" in st.session_state:
     with st.expander("Preview plain-text content"):
         st.text(st.session_state["builder_last_text"])
 
-    st.markdown("### Quick self-check score")
+    section_title("Quick self-check score")
     st.caption("Runs the generated resume through the same scorer used in Resume Analyzer.")
 
-    if st.button("Score this resume"):
+    if st.button("🧮 Score this resume", use_container_width=True):
         with st.spinner("Parsing and scoring..."):
             parsed = parse_resume(st.session_state["builder_last_text"])
             score, feedback = score_resume(parsed)
@@ -167,7 +171,7 @@ if "builder_last_docx" in st.session_state:
         st.metric("Score", f"{score}/100")
         st.write(feedback)
 
-        if st.button("Save to my resume history"):
+        if st.button("💾 Save to my resume history", use_container_width=True):
             db.save_resume(
                 user["id"],
                 f"{full_name}_builder_resume.docx",

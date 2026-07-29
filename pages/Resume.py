@@ -5,14 +5,15 @@ from auth import require_login, current_user, render_auth_sidebar
 from utils.helpers import extract_text_from_upload
 from nlp.resume_parser import parse_resume
 from ml.resume_scorer import score_resume
+from theme import inject_theme, page_header, section_title, empty_state, chips
 
 st.set_page_config(page_title="Resume - TalentForge AI", page_icon="📄", layout="wide")
+inject_theme()
 render_auth_sidebar()
 require_login()
 
 user = current_user()
-st.title("📄 Resume Analyzer")
-st.caption("Upload a PDF, DOCX, or TXT resume. Parsing and scoring run locally.")
+page_header("📄", "Resume Analyzer", "Upload a PDF, DOCX, or TXT resume. Parsing and scoring run locally.")
 
 uploaded_file = st.file_uploader("Upload your resume", type=["pdf", "docx", "txt"])
 
@@ -41,17 +42,27 @@ if uploaded_file is not None:
     col1, col2 = st.columns([1, 2])
     with col1:
         st.metric("Overall Score", f"{score}/100")
-        st.markdown("**Detected contact info**")
-        st.write(f"Name: {parsed['name'] or 'Not detected'}")
-        st.write(f"Email: {parsed['email'] or 'Not detected'}")
-        st.write(f"Phone: {parsed['phone'] or 'Not detected'}")
+        section_title("Detected contact info")
+        st.markdown(
+            f"""
+            <div class="tf-card">
+                <div class="tf-history-sub">Name</div>
+                <div class="tf-history-main" style="margin-bottom:0.5rem;">{parsed['name'] or 'Not detected'}</div>
+                <div class="tf-history-sub">Email</div>
+                <div class="tf-history-main" style="margin-bottom:0.5rem;">{parsed['email'] or 'Not detected'}</div>
+                <div class="tf-history-sub">Phone</div>
+                <div class="tf-history-main">{parsed['phone'] or 'Not detected'}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     with col2:
-        st.markdown("**Feedback**")
+        section_title("Feedback")
         st.write(feedback)
-        st.markdown("**Detected skills**")
+        section_title("Detected skills")
         if parsed["skills"]:
-            st.write(", ".join(parsed["skills"]))
+            chips(parsed["skills"])
         else:
             st.write("No recognized skills found.")
 
@@ -61,11 +72,22 @@ if uploaded_file is not None:
             st.text(content[:1000])
 
 st.markdown("---")
-st.markdown("### History")
+section_title("History")
 
 resumes = db.get_resumes_by_user(user["id"])
 if resumes:
     for r in resumes:
-        st.write(f"📄 **{r['filename']}** — score {r['score']}/100 — {r['uploaded_at'][:19]}")
+        st.markdown(
+            f"""
+            <div class="tf-history-row">
+                <div>
+                    <div class="tf-history-main">📄 {r['filename']}</div>
+                    <div class="tf-history-sub">{r['uploaded_at'][:19]}</div>
+                </div>
+                <div class="tf-history-score">{r['score']}/100</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 else:
-    st.caption("No resumes uploaded yet.")
+    empty_state("No resumes uploaded yet.", "📄")
