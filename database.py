@@ -24,6 +24,17 @@ def get_connection():
         conn.close()
 
 
+def _ensure_columns(conn, table: str, columns: dict):
+    """Adds any missing columns to an existing table (simple migration helper,
+    so upgrading the code doesn't require deleting your existing .db file).
+    columns: {column_name: sql_type_and_default}
+    """
+    existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    for col_name, col_def in columns.items():
+        if col_name not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}")
+
+
 def create_tables():
     with get_connection() as conn:
         c = conn.cursor()
@@ -66,11 +77,18 @@ def create_tables():
                 sentiment_label TEXT,
                 sentiment_score REAL,
                 relevance_score REAL,
+                specificity_score REAL,
                 overall_score REAL,
+                feedback TEXT,
                 created_at TEXT NOT NULL,
                 FOREIGN KEY (user_id) REFERENCES users (id)
             )
         """)
+
+        _ensure_columns(conn, "interview_sessions", {
+            "specificity_score": "REAL",
+            "feedback": "TEXT",
+        })
 
         c.execute("""
             CREATE TABLE IF NOT EXISTS emotion_logs (
@@ -198,15 +216,16 @@ def get_latest_resume(user_id):
 # ---------------- Interviews ----------------
 
 def save_interview_result(user_id, role, question, answer, sentiment_label,
-                           sentiment_score, relevance_score, overall_score):
+                           sentiment_score, relevance_score, overall_score,
+                           specificity_score=None, feedback=None):
     with get_connection() as conn:
         conn.execute(
             """INSERT INTO interview_sessions
                (user_id, role, question, answer, sentiment_label, sentiment_score,
-                relevance_score, overall_score, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                relevance_score, specificity_score, overall_score, feedback, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (user_id, role, question, answer, sentiment_label, sentiment_score,
-             relevance_score, overall_score, now()),
+             relevance_score, specificity_score, overall_score, feedback, now()),
         )
 
 

@@ -3,6 +3,7 @@ import streamlit as st
 from database import create_tables
 from auth import render_auth_sidebar, is_authenticated, current_user
 from config import APP_NAME
+from utils.theme import apply_custom_theme
 
 st.set_page_config(
     page_title=APP_NAME,
@@ -10,6 +11,7 @@ st.set_page_config(
     layout="wide",
 )
 
+apply_custom_theme()
 create_tables()
 render_auth_sidebar()
 
@@ -64,3 +66,4 @@ else:
 st.markdown("---")
 st.caption("TalentForge AI — built with Streamlit, spaCy, HuggingFace Transformers, "
            "sentence-transformers, FER, and Whisper.")
+        #    //python -m streamlit run app.py

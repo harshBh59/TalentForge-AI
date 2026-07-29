@@ -6,14 +6,16 @@ import database as db
 from auth import require_login, current_user, render_auth_sidebar
 from nlp.interview_qa import get_questions_for_role, evaluate_answer
 from config import INTERVIEW_QUESTIONS
+from utils.theme import apply_custom_theme, render_score_card, render_section_header
 
 st.set_page_config(page_title="Interview - TalentForge AI", page_icon="🎤", layout="wide")
+apply_custom_theme()
 render_auth_sidebar()
 require_login()
 
 user = current_user()
-st.title("🎤 Mock Interview Practice")
-st.caption("Answers are scored locally on relevance and tone — not sent to any external API.")
+render_section_header("Mock Interview Practice", "🎤",
+                       "Answers are scored locally on relevance, specificity, and tone — nothing is sent to an external API.")
 
 role = st.selectbox(
     "Interview track",
@@ -52,23 +54,21 @@ if submit:
             user["id"], role, st.session_state["current_question"], answer,
             result["sentiment_label"], result["sentiment_score"],
             result["relevance_score"], result["overall_score"],
+            result["specificity_score"], result["feedback"],
         )
 
-        st.success("Answer evaluated.")
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Overall score", f"{result['overall_score']}/100")
-        c2.metric("Relevance", f"{result['relevance_score']}/100")
-        c3.metric("Tone", result["sentiment_label"])
+        render_score_card("Overall score", result["overall_score"], icon="🎯")
 
-        if result["overall_score"] < 50:
-            st.warning("Try to answer more directly and give a specific example.")
-        elif result["overall_score"] < 75:
-            st.info("Solid answer — add more concrete detail or a measurable result.")
-        else:
-            st.success("Strong, relevant answer!")
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Relevance", f"{result['relevance_score']}/100")
+        c2.metric("Specificity", f"{result['specificity_score']}/100")
+        c3.metric("Tone", result["sentiment_label"].title())
+
+        st.markdown("**Coach feedback**")
+        st.write(result["feedback"])
 
 st.markdown("---")
-st.markdown("### Session history")
+render_section_header("Session history", "📚")
 
 history = db.get_interview_history(user["id"])
 if history:
@@ -77,5 +77,7 @@ if history:
             f"**Q:** {h['question']}  \n"
             f"Score: {h['overall_score']}/100 · Tone: {h['sentiment_label']} · {h['created_at'][:19]}"
         )
+        if h.get("feedback"):
+            st.caption(h["feedback"])
 else:
     st.caption("No interview sessions yet.")
