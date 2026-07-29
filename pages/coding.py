@@ -7,17 +7,19 @@ import streamlit as st
 
 import database as db
 from auth import require_login, current_user, render_auth_sidebar
+from theme import inject_theme, page_header, section_title, empty_state
 
 st.set_page_config(page_title="Coding - TalentForge AI", page_icon="💻", layout="wide")
+inject_theme()
 render_auth_sidebar()
 require_login()
 
 user = current_user()
-st.title("💻 Coding Practice")
-st.caption(
+page_header(
+    "💻", "Coding Practice",
     "Write a Python function and run it against test cases. Code executes in an "
     "isolated subprocess with a strict timeout — this is a practice sandbox, "
-    "not a production judge."
+    "not a production judge.",
 )
 
 PROBLEMS = {
@@ -59,7 +61,11 @@ PROBLEMS = {
 problem_name = st.selectbox("Choose a problem", list(PROBLEMS.keys()))
 problem = PROBLEMS[problem_name]
 
-st.markdown(f"**Prompt:** {problem['prompt']}")
+st.markdown(
+    f"""<div class="tf-card"><div class="tf-history-sub">Prompt</div>
+    <div class="tf-history-main" style="font-weight:500;">{problem['prompt']}</div></div>""",
+    unsafe_allow_html=True,
+)
 
 code = st.text_area("Your solution", value=problem["starter"], height=220, key=f"code_{problem_name}")
 
@@ -101,7 +107,7 @@ print(json.dumps(_results))
     return True, proc.stdout.strip()
 
 
-if st.button("Run tests", type="primary"):
+if st.button("▶️ Run tests", type="primary", use_container_width=True):
     with st.spinner("Running..."):
         ok, output = run_against_tests(code, problem["tests"])
 
@@ -125,11 +131,22 @@ if st.button("Run tests", type="primary"):
         db.save_coding_submission(user["id"], problem_name, code, all_passed, output)
 
 st.markdown("---")
-st.markdown("### Submission history")
+section_title("Submission history")
 history = db.get_coding_history(user["id"])
 if history:
     for h in history[:10]:
         status = "✅ Passed" if h["passed"] else "❌ Failed"
-        st.write(f"{h['problem_title']} — {status} — {h['created_at'][:19]}")
+        st.markdown(
+            f"""
+            <div class="tf-history-row">
+                <div>
+                    <div class="tf-history-main">{h['problem_title']}</div>
+                    <div class="tf-history-sub">{h['created_at'][:19]}</div>
+                </div>
+                <div class="tf-history-score">{status}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 else:
-    st.caption("No submissions yet.")
+    empty_state("No submissions yet.", "💻")

@@ -7,15 +7,19 @@ from auth import require_login, current_user, render_auth_sidebar
 from nlp.interview_qa import get_questions_for_role, evaluate_answer
 from config import INTERVIEW_QUESTIONS
 from utils.theme import apply_custom_theme, render_score_card, render_section_header
+from theme import inject_theme, page_header, section_title, empty_state
 
 st.set_page_config(page_title="Interview - TalentForge AI", page_icon="🎤", layout="wide")
+inject_theme()
 apply_custom_theme()
 render_auth_sidebar()
 require_login()
 
 user = current_user()
-render_section_header("Mock Interview Practice", "🎤",
-                       "Answers are scored locally on relevance, specificity, and tone — nothing is sent to an external API.")
+page_header(
+    "🎤", "Mock Interview Practice",
+    "Answers are scored locally on relevance and tone — not sent to any external API.",
+)
 
 role = st.selectbox(
     "Interview track",
@@ -28,16 +32,16 @@ if "current_question" not in st.session_state or st.session_state.get("interview
     st.session_state["current_question"] = random.choice(get_questions_for_role(role))
     st.session_state["interview_role"] = role
 
-st.markdown("### Question")
+section_title("Question")
 st.info(st.session_state["current_question"])
 
 answer = st.text_area("Your answer", height=180, key="interview_answer")
 
 col1, col2 = st.columns(2)
 with col1:
-    submit = st.button("Submit answer", type="primary")
+    submit = st.button("Submit answer", type="primary", use_container_width=True)
 with col2:
-    next_q = st.button("Skip to a new question")
+    next_q = st.button("🔀 Skip to a new question", use_container_width=True)
 
 if next_q:
     st.session_state["current_question"] = random.choice(get_questions_for_role(role))
@@ -68,7 +72,7 @@ if submit:
         st.write(result["feedback"])
 
 st.markdown("---")
-render_section_header("Session history", "📚")
+section_title("Session history")
 
 history = db.get_interview_history(user["id"])
 if history:
@@ -77,7 +81,5 @@ if history:
             f"**Q:** {h['question']}  \n"
             f"Score: {h['overall_score']}/100 · Tone: {h['sentiment_label']} · {h['created_at'][:19]}"
         )
-        if h.get("feedback"):
-            st.caption(h["feedback"])
 else:
     st.caption("No interview sessions yet.")

@@ -4,18 +4,29 @@ import streamlit as st
 
 import database as db
 from auth import require_role, current_user, render_auth_sidebar
+from theme import inject_theme, page_header, section_title, empty_state
 
 st.set_page_config(page_title="Analytics - TalentForge AI", page_icon="📈", layout="wide")
+inject_theme()
 render_auth_sidebar()
 require_role("recruiter", "admin")
 
 user = current_user()
-st.title("📈 Recruiting Analytics")
+page_header("📈", "Recruiting Analytics", "Hiring funnel metrics across all of your job posts.")
+
+PLOTLY_LAYOUT = dict(
+    template="plotly_dark",
+    paper_bgcolor="rgba(0,0,0,0)",
+    plot_bgcolor="rgba(0,0,0,0)",
+    font=dict(family="Inter, sans-serif", color="#E4E2FF"),
+    colorway=["#7C5CFF", "#22D3EE", "#FF7AD9", "#5B8CFF", "#B389FF"],
+    margin=dict(t=20, l=10, r=10, b=10),
+)
 
 jobs = db.get_jobs_by_recruiter(user["id"])
 
 if not jobs:
-    st.caption("Post a job to start seeing analytics.")
+    empty_state("Post a job to start seeing analytics.", "📭")
     st.stop()
 
 all_apps = []
@@ -37,27 +48,32 @@ if all_apps:
 
     col1, col2 = st.columns(2)
     with col1:
-        st.markdown("### Applicants per job")
+        section_title("Applicants per job")
         counts = df.groupby("job_title").size().reset_index(name="applicants")
         fig = px.bar(counts, x="job_title", y="applicants")
+        fig.update_traces(marker_line_width=0)
+        fig.update_layout(**PLOTLY_LAYOUT)
         st.plotly_chart(fig, use_container_width=True)
 
     with col2:
-        st.markdown("### Match score distribution")
+        section_title("Match score distribution")
         fig = px.histogram(df, x="match_score", nbins=20)
+        fig.update_traces(marker_line_width=0)
+        fig.update_layout(**PLOTLY_LAYOUT)
         st.plotly_chart(fig, use_container_width=True)
 
-    st.markdown("### Application status breakdown")
+    section_title("Application status breakdown")
     status_counts = df["status"].value_counts().reset_index()
     status_counts.columns = ["status", "count"]
-    fig = px.pie(status_counts, names="status", values="count")
+    fig = px.pie(status_counts, names="status", values="count", hole=0.45)
+    fig.update_layout(**PLOTLY_LAYOUT)
     st.plotly_chart(fig, use_container_width=True)
 
-    st.markdown("### Top candidates across all jobs")
+    section_title("Top candidates across all jobs")
     top = df.sort_values("match_score", ascending=False).head(10)
     st.dataframe(
         top[["job_title", "username", "full_name", "match_score", "status"]],
         use_container_width=True,
     )
 else:
-    st.caption("No applicants yet — run matching from the Recruiter page.")
+    empty_state("No applicants yet — run matching from the Recruiter page.", "🧑\u200d💼")

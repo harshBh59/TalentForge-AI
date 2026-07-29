@@ -4,13 +4,24 @@ import streamlit as st
 
 import database as db
 from auth import require_login, current_user, render_auth_sidebar
+from theme import inject_theme, page_header, section_title
 
 st.set_page_config(page_title="Dashboard - TalentForge AI", page_icon="📊", layout="wide")
+inject_theme()
 render_auth_sidebar()
 require_login()
 
 user = current_user()
-st.title("📊 My Dashboard")
+page_header("📊", "My Dashboard", "Your placement readiness, tracked over time.")
+
+PLOTLY_LAYOUT = dict(
+    template="plotly_dark",
+    paper_bgcolor="rgba(0,0,0,0)",
+    plot_bgcolor="rgba(0,0,0,0)",
+    font=dict(family="Inter, sans-serif", color="#E4E2FF"),
+    colorway=["#7C5CFF", "#22D3EE", "#FF7AD9", "#5B8CFF", "#B389FF"],
+    margin=dict(t=20, l=10, r=10, b=10),
+)
 
 resumes = db.get_resumes_by_user(user["id"])
 interviews = db.get_interview_history(user["id"])
@@ -29,39 +40,44 @@ st.markdown("---")
 col1, col2 = st.columns(2)
 
 with col1:
-    st.markdown("### Interview score trend")
+    section_title("Interview score trend")
     if interviews:
         df = pd.DataFrame(interviews)[::-1]
         df["created_at"] = pd.to_datetime(df["created_at"])
         fig = px.line(df, x="created_at", y="overall_score", markers=True,
                        labels={"created_at": "Date", "overall_score": "Score"})
+        fig.update_layout(**PLOTLY_LAYOUT)
+        fig.update_traces(line=dict(width=3), marker=dict(size=9))
         st.plotly_chart(fig, use_container_width=True)
     else:
         st.caption("Practice a mock interview to see your trend here.")
 
 with col2:
-    st.markdown("### Emotion distribution")
+    section_title("Emotion distribution")
     if emotions:
         df = pd.DataFrame(emotions)
         counts = df["emotion"].value_counts().reset_index()
         counts.columns = ["emotion", "count"]
-        fig = px.pie(counts, names="emotion", values="count")
+        fig = px.pie(counts, names="emotion", values="count", hole=0.45)
+        fig.update_layout(**PLOTLY_LAYOUT)
         st.plotly_chart(fig, use_container_width=True)
     else:
         st.caption("Run an emotion check to see your distribution here.")
 
 st.markdown("---")
-st.markdown("### Resume score history")
+section_title("Resume score history")
 if resumes:
     df = pd.DataFrame(resumes)[::-1]
     df["uploaded_at"] = pd.to_datetime(df["uploaded_at"])
     fig = px.bar(df, x="uploaded_at", y="score", labels={"uploaded_at": "Upload date", "score": "Score"})
+    fig.update_traces(marker_line_width=0)
+    fig.update_layout(**PLOTLY_LAYOUT)
     st.plotly_chart(fig, use_container_width=True)
 else:
     st.caption("Upload a resume to see your score history here.")
 
 st.markdown("---")
-st.markdown("### Readiness summary")
+section_title("Readiness summary")
 
 readiness_bits = []
 if resumes:
