@@ -4,16 +4,18 @@ import database as db
 from auth import require_login, current_user, render_auth_sidebar
 from speech.speech_to_text import transcribe_audio_bytes
 from speech.voice_analysis import analyze_delivery
+from theme import inject_theme, page_header, section_title, empty_state
 
 st.set_page_config(page_title="Voice - TalentForge AI", page_icon="🎙️", layout="wide")
+inject_theme()
 render_auth_sidebar()
 require_login()
 
 user = current_user()
-st.title("🎙️ Voice & Delivery Analysis")
-st.caption(
+page_header(
+    "🎙️", "Voice & Delivery Analysis",
     "Upload a short recording of yourself answering a question. "
-    "Transcription runs locally with Whisper — audio never leaves your machine."
+    "Transcription runs locally with Whisper — audio never leaves your machine.",
 )
 
 audio_file = st.file_uploader("Upload audio", type=["wav", "mp3", "m4a", "ogg"])
@@ -24,7 +26,7 @@ if audio_file is not None:
 
     st.audio(audio_bytes)
 
-    if st.button("Analyze recording", type="primary"):
+    if st.button("🎧 Analyze recording", type="primary", use_container_width=True):
         with st.spinner("Transcribing..."):
             transcript = transcribe_audio_bytes(audio_bytes, suffix)
 
@@ -38,7 +40,7 @@ if audio_file is not None:
 
         st.success("Analysis complete.")
 
-        st.markdown("**Transcript**")
+        section_title("Transcript")
         st.write(transcript or "_(no speech detected)_")
 
         c1, c2, c3 = st.columns(3)
@@ -51,14 +53,22 @@ if audio_file is not None:
             st.warning("Lots of filler words (um, like, uh) — practice pausing silently instead.")
 
 st.markdown("---")
-st.markdown("### Recent history")
+section_title("Recent history")
 
 history = db.get_voice_history(user["id"])
 if history:
     for h in history[:10]:
-        st.write(
-            f"{h['duration_seconds']}s · {h['words_per_minute']} wpm · "
-            f"{h['filler_word_count']} fillers · {h['created_at'][:19]}"
+        st.markdown(
+            f"""
+            <div class="tf-history-row">
+                <div>
+                    <div class="tf-history-main">{h['duration_seconds']}s · {h['words_per_minute']} wpm</div>
+                    <div class="tf-history-sub">{h['created_at'][:19]}</div>
+                </div>
+                <div class="tf-history-score">{h['filler_word_count']} fillers</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
 else:
-    st.caption("No recordings analyzed yet.")
+    empty_state("No recordings analyzed yet.", "🎙️")

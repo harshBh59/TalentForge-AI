@@ -2,24 +2,36 @@ import streamlit as st
 
 import database as db
 from auth import require_login, current_user, render_auth_sidebar
+from theme import inject_theme, page_header, section_title
 
 st.set_page_config(page_title="Profile - TalentForge AI", page_icon="👤", layout="wide")
+inject_theme()
 render_auth_sidebar()
 require_login()
 
 user = current_user()
-st.title("👤 My Profile")
+page_header("👤", "My Profile", "Keep your details current so every tool personalizes to you.")
 
 col1, col2 = st.columns([1, 2])
 
 with col1:
-    st.markdown("### Account")
-    st.write(f"**Username:** {user['username']}")
-    st.write(f"**Email:** {user['email']}")
-    st.write(f"**Role:** {user['role']}")
+    section_title("Account")
+    st.markdown(
+        f"""
+        <div class="tf-card">
+            <div class="tf-history-sub">Username</div>
+            <div class="tf-history-main" style="margin-bottom:0.6rem;">{user['username']}</div>
+            <div class="tf-history-sub">Email</div>
+            <div class="tf-history-main" style="margin-bottom:0.6rem;">{user['email']}</div>
+            <div class="tf-history-sub">Role</div>
+            <span class="tf-chip">{user['role']}</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 with col2:
-    st.markdown("### Edit Profile")
+    section_title("Edit profile")
     with st.form("profile_form"):
         full_name = st.text_input("Full name", value=user.get("full_name") or "")
         target_role = st.text_input(
@@ -36,7 +48,7 @@ with col2:
             st.rerun()
 
 st.markdown("---")
-st.markdown("### Snapshot")
+section_title("Snapshot")
 
 resumes = db.get_resumes_by_user(user["id"])
 interviews = db.get_interview_history(user["id"])

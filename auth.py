@@ -8,6 +8,7 @@ import bcrypt
 import streamlit as st
 
 import database as db
+from theme import sidebar_brand, sidebar_user_card, sidebar_footer, safe_page_link
 
 
 def hash_password(password: str) -> str:
@@ -60,7 +61,8 @@ def is_authenticated() -> bool:
 def require_login():
     """Call at the top of any page that needs a logged-in user."""
     if not is_authenticated():
-        st.warning("Please log in from the home page to access this section.")
+        st.warning("Please log in to access this section.")
+        safe_page_link("pages/0_🔐_Login.py", "Go to Login / Register", icon="🔐")
         st.stop()
 
 
@@ -73,32 +75,22 @@ def require_role(*roles):
 
 
 def render_auth_sidebar():
-    """Small login / register / logout widget, call from app.py."""
+    """Small sidebar widget: brand + user card / logout, or a CTA to the Login page."""
     with st.sidebar:
+        sidebar_brand()
+
         if is_authenticated():
             user = current_user()
-            st.markdown(f"**Signed in as** {user['username']} ({user['role']})")
-            if st.button("Log out"):
+            sidebar_user_card(user["username"], user["role"], user.get("full_name", ""))
+            if st.button("🚪 Log out", use_container_width=True):
                 logout_user()
                 st.rerun()
         else:
-            tab_login, tab_register = st.tabs(["Log in", "Register"])
+            st.markdown(
+                '<div class="tf-sb-tagline">✨ Sign in to unlock every tool in the suite — '
+                "resume scoring, mock interviews, voice &amp; emotion analysis, and more.</div>",
+                unsafe_allow_html=True,
+            )
+            safe_page_link("pages/0_🔐_Login.py", "Log in / Register", icon="🔐", use_container_width=True)
 
-            with tab_login:
-                u = st.text_input("Username", key="login_username")
-                p = st.text_input("Password", type="password", key="login_password")
-                if st.button("Log in", key="login_btn"):
-                    ok, msg = login_user(u, p)
-                    st.success(msg) if ok else st.error(msg)
-                    if ok:
-                        st.rerun()
-
-            with tab_register:
-                ru = st.text_input("Username", key="reg_username")
-                re = st.text_input("Email", key="reg_email")
-                rp = st.text_input("Password", type="password", key="reg_password")
-                rrole = st.selectbox("I am a", ["candidate", "recruiter"], key="reg_role")
-                rname = st.text_input("Full name", key="reg_fullname")
-                if st.button("Register", key="register_btn"):
-                    ok, msg = register_user(ru, re, rp, rrole, rname)
-                    st.success(msg) if ok else st.error(msg)
+        sidebar_footer()

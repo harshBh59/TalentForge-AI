@@ -3,15 +3,17 @@ import streamlit as st
 import database as db
 from auth import require_role, current_user, render_auth_sidebar
 from ml.job_matcher import rank_candidates
+from theme import inject_theme, page_header, section_title, empty_state
 
 st.set_page_config(page_title="Recruiter - TalentForge AI", page_icon="🧑‍💼", layout="wide")
+inject_theme()
 render_auth_sidebar()
 require_role("recruiter", "admin")
 
 user = current_user()
-st.title("🧑‍💼 Recruiter Console")
+page_header("🧑‍💼", "Recruiter Console", "Post roles and let AI rank your candidates.")
 
-tab_post, tab_manage = st.tabs(["Post a job", "Manage jobs & candidates"])
+tab_post, tab_manage = st.tabs(["📝 Post a job", "🗂️ Manage jobs & candidates"])
 
 with tab_post:
     with st.form("job_form"):
@@ -31,32 +33,49 @@ with tab_post:
 with tab_manage:
     jobs = db.get_jobs_by_recruiter(user["id"])
     if not jobs:
-        st.caption("You haven't posted any jobs yet.")
+        empty_state("You haven't posted any jobs yet.", "🗂️")
     else:
         job_titles = {f"{j['title']} ({j['id']})": j for j in jobs}
         selected_label = st.selectbox("Select a job", list(job_titles.keys()))
         job = job_titles[selected_label]
 
-        st.markdown(f"**Location:** {job['location']}")
-        st.markdown(f"**Description:**\n\n{job['description']}")
+        st.markdown(
+            f"""
+            <div class="tf-card">
+                <div class="tf-history-sub">Location</div>
+                <div class="tf-history-main" style="margin-bottom:0.6rem;">{job['location']}</div>
+                <div class="tf-history-sub">Description</div>
+                <div class="tf-history-main" style="font-weight:500;white-space:pre-wrap;">{job['description']}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
         st.markdown("---")
-        st.markdown("### Applicants")
+        section_title("Applicants")
 
         applications = db.get_applications_for_job(job["id"])
         if not applications:
-            st.caption("No applicants yet.")
+            empty_state("No applicants yet.", "🧑‍💼")
         else:
             for app in applications:
-                st.write(
-                    f"**{app['full_name'] or app['username']}** — "
-                    f"match score {app['match_score']}/100 — status: {app['status']}"
+                st.markdown(
+                    f"""
+                    <div class="tf-history-row">
+                        <div>
+                            <div class="tf-history-main">{app['full_name'] or app['username']}</div>
+                            <div class="tf-history-sub">Status: {app['status']}</div>
+                        </div>
+                        <div class="tf-history-score">{app['match_score']}/100</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
                 )
 
         st.markdown("---")
-        st.markdown("### Re-rank all candidates with resumes on file")
+        section_title("Re-rank all candidates with resumes on file")
 
-        if st.button("Run matching"):
+        if st.button("🔄 Run matching", use_container_width=True):
             with st.spinner("Scoring all candidate resumes against this job..."):
                 candidate_texts = {}
                 with db.get_connection() as conn:
